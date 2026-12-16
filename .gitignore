@@ -1,0 +1,16 @@
+# Dependencies and build output — never commit these.
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# Secrets — never commit these. Keep real values in .env.local only.
+.env
+.env.*
+!.env.example
+
+# Local tooling noise.
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store

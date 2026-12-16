@@ -1,0 +1,11 @@
+/* Tailwind's three layers: base resets, component classes, utilities. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Smooth scrolling for the hero button jump, unless the user prefers less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
