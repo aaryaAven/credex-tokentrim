@@ -8,11 +8,17 @@ import {
   type WorkloadLine,
 } from "../lib/workload";
 import WorkloadLineFields from "./WorkloadLineFields";
+import {
+  optimiseWorkload,
+  type WorkloadOptimisation,
+} from "../lib/costEngine";
+import { MODEL_CATALOGUE, PRICES_CHECKED_ON } from "../lib/pricing";
+import ResultsPanel from "./ResultsPanel";
 
 // The manual workload form. It owns the list of workload lines and remembers
 // them in localStorage, so a page reload does not lose the user's typing.
-// Day 1 stops at collecting and validating input; the cost engine that turns
-// this into a savings report arrives on Day 2-3.
+// Day 2 wired in the cost engine; Day 3 adds the savings levers and the
+// results panel shown after submitting.
 
 // Make a unique id for a new line. The fallback covers older browsers.
 function makeLineId(): string {
@@ -30,6 +36,9 @@ export default function WorkloadForm() {
   ]);
   const [hasLoadedSavedLines, setHasLoadedSavedLines] = useState(false);
   const [message, setMessage] = useState<string>("");
+  // The last submitted result. Cleared whenever the form changes, so
+  // stale numbers are never shown next to edited inputs.
+  const [result, setResult] = useState<WorkloadOptimisation | null>(null);
 
   // Load saved lines once, when the component first appears in the browser.
   useEffect(() => {
@@ -60,6 +69,7 @@ export default function WorkloadForm() {
 
   // Replace one line with its updated version.
   function updateLine(updatedLine: WorkloadLine) {
+    setResult(null);
     setLines((currentLines) =>
       currentLines.map((line) =>
         line.id === updatedLine.id ? updatedLine : line,
@@ -69,6 +79,7 @@ export default function WorkloadForm() {
 
   // Add a new blank line at the end.
   function addLine() {
+    setResult(null);
     setLines((currentLines) => [
       ...currentLines,
       createEmptyWorkloadLine(makeLineId()),
@@ -77,6 +88,7 @@ export default function WorkloadForm() {
 
   // Remove one line, but always keep at least one.
   function removeLine(lineId: string) {
+    setResult(null);
     setLines((currentLines) =>
       currentLines.length > 1
         ? currentLines.filter((line) => line.id !== lineId)
@@ -84,7 +96,7 @@ export default function WorkloadForm() {
     );
   }
 
-  // Day 1 submit: validate and explain honestly that results come next.
+  // Submit: validate, then run the cost engine on the priced lines.
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -95,13 +107,24 @@ export default function WorkloadForm() {
     );
 
     if (problems.length > 0) {
+      setResult(null);
       setMessage(problems.join(" "));
       return;
     }
 
-    setMessage(
-      "Your workload is saved in this browser. The savings calculation arrives on Day 2-3 of the build — no numbers are shown until real, sourced prices are in place.",
-    );
+    // Run every line through the savings levers (lib/costEngine.ts).
+    // Lines whose model has no sourced price are named honestly in
+    // the results panel instead of being given an invented number.
+    const optimisation = optimiseWorkload(lines, MODEL_CATALOGUE);
+    if (optimisation.pricedLineCount === 0) {
+      setResult(null);
+      setMessage(
+        "We do not have a sourced price for that model yet, so no number is shown rather than an invented one. Pick a listed model to see your estimate.",
+      );
+      return;
+    }
+    setMessage("");
+    setResult(optimisation);
   }
 
   return (
@@ -143,6 +166,11 @@ export default function WorkloadForm() {
         >
           {message}
         </p>
+      )}
+
+      {/* Results panel: headline numbers, lever bars, per-line detail. */}
+      {result && (
+        <ResultsPanel result={result} pricesCheckedOn={PRICES_CHECKED_ON} />
       )}
     </form>
   );

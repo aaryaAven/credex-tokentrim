@@ -7,6 +7,7 @@ import {
   type TaskType,
   type WorkloadLine,
 } from "../lib/workload";
+import { MODEL_CATALOGUE } from "../lib/pricing";
 
 // Fields for ONE workload line. The parent form owns the list of lines;
 // this component only shows one line and reports changes upward.
@@ -69,7 +70,7 @@ export default function WorkloadLineFields({
             id={`${idPrefix}-provider`}
             value={line.provider}
             onChange={(event) =>
-              onChange({ ...line, provider: event.target.value as Provider })
+              onChange({ ...line, provider: event.target.value as Provider, model: "" })
             }
             className={inputClassName}
           >
@@ -81,20 +82,41 @@ export default function WorkloadLineFields({
           </select>
         </div>
 
-        {/* Model: free text on Day 1. The sourced model list arrives Day 2. */}
+        {/* Model: dropdown of models with sourced prices (Day 2). The
+            stored value is the model id the cost engine looks up. "Other"
+            provider keeps free text; those lines are reported as unpriced
+            rather than given an invented price. */}
         <div>
           <label htmlFor={`${idPrefix}-model`} className={labelClassName}>
             Current model
           </label>
-          <input
-            id={`${idPrefix}-model`}
-            type="text"
-            value={line.model}
-            onChange={(event) => updateText("model", event.target.value)}
-            placeholder="Type your model name"
-            autoComplete="off"
-            className={inputClassName}
-          />
+          {line.provider === "Other" ? (
+            <input
+              id={`${idPrefix}-model`}
+              type="text"
+              value={line.model}
+              onChange={(event) => updateText("model", event.target.value)}
+              placeholder="Type your model name"
+              autoComplete="off"
+              className={inputClassName}
+            />
+          ) : (
+            <select
+              id={`${idPrefix}-model`}
+              value={line.model}
+              onChange={(event) => updateText("model", event.target.value)}
+              className={inputClassName}
+            >
+              <option value="">Choose your model</option>
+              {MODEL_CATALOGUE.filter(
+                (model) => model.provider === line.provider,
+              ).map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.displayName} ({model.tier})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {/* Volume */}
